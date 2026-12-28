@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "AI phone panel",
+    "description": "A multi-session phone panel: each selected DSH session owns a separate phone with isolated Moments, group chats, unread state and profile. The plugin only acts on the phone bound to the calling session and never sends automatic messages."
+  }
+}

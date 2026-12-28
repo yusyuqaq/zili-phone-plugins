@@ -1,0 +1,7 @@
+- insert:
+    - id: chao-inbox-panel
+      name: dsh-chao-inbox-panel
+      config:
+        baseUrl: 'http://127.0.0.1:7790'
+        pollMs: 15000
+        phones: []
