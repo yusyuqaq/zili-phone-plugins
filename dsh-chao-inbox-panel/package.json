@@ -1,8 +1,8 @@
 {
   "name": "dsh-chao-inbox-panel",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "多会话 AI 手机面板：每个绑定的 DSH 会话拥有独立的朋友圈、群聊、未读和资料，只操作自己那台手机，不自动发消息、不催回复。",
+  "description": "多会话 AI 手机面板：App 里添加为好友的 DSH 会话自动绑定自己的手机，删除好友自动解绑；每台手机的朋友圈、群聊、未读和资料互相隔离。",
   "license": "MIT",
   "type": "module",
   "main": "index.js",

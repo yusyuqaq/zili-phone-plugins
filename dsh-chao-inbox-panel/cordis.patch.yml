@@ -3,5 +3,7 @@
       name: dsh-chao-inbox-panel
       config:
         baseUrl: 'http://127.0.0.1:7790'
-        pollMs: 15000
+        pollMs: 5000
+        # 跟随 App 好友列表：加好友自动得到一台手机，删好友自动解除绑定。
+        autoFriends: true
         phones: []

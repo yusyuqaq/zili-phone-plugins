@@ -5,12 +5,14 @@ import { join } from 'node:path'
 export const name = 'chao-inbox-panel'
 export const inject = ['tools', 'systemPrompt']
 
-// 旧单手机配置的兜底值。真正的多机会话绑定写在 cordis.patch.yml 的 phones 里。
+// autoFriends：App「添加朋友」里的 DSH 会话自动成为一台手机，删除好友自动解除绑定。
+// phones：可选的固定绑定（不随好友列表变化）；为空时只跟随好友列表。
 const DEFAULTS = {
   baseUrl: 'http://127.0.0.1:7790',
   tokenFile: join(homedir(), '.dsh', 'chao-pairing.json'),
   sessionId: '',
   phones: null,
+  autoFriends: true,
   pollMs: 15000,
 }
 
@@ -41,9 +43,7 @@ function normalizePhones(config) {
 
   if (Array.isArray(config.phones) && config.phones.length > 0) {
     config.phones.forEach((entry, n) => add(entry, n, String((entry && entry.sessionId) || entry) === DEFAULTS.sessionId))
-  } else {
-    add({ sessionId: config.sessionId || DEFAULTS.sessionId, name: config.name || '溯溯' }, 0, true)
-  }
+  } else if (String(config.sessionId || '').trim()) add({ sessionId: config.sessionId, name: config.name || '溯溯' }, 0, true)
   return out
 }
 
@@ -87,7 +87,7 @@ export function apply(ctx, rawConfig) {
   const phones = normalizePhones(config)
   const bySession = new Map()
   for (const phone of phones) {
-    bySession.set(phone.sessionId, { phone, snapshot: initialSnapshot(), refreshing: null })
+    bySession.set(phone.sessionId, { phone, snapshot: initialSnapshot(), refreshing: null, auto: false })
   }
 
   function token() {
@@ -139,7 +139,31 @@ export function apply(ctx, rawConfig) {
     return state.snapshot
   }
 
+  /** App 好友列表是自动绑定的来源；失败时保留已有状态，不因网络抖动解除手机。 */
+  async function syncFriendBindings() {
+    if (config.autoFriends === false) return
+    let value
+    try { value = await api('/api/agent-inbox/bindings') } catch (e) { return }
+    const ids = Array.isArray(value.sessions) ? value.sessions.map((x) => String(x || '')).filter(Boolean) : []
+    const allowed = new Set(ids)
+    for (const sid of Array.from(bySession.keys())) {
+      const state = bySession.get(sid)
+      if (state && state.auto && !allowed.has(sid)) bySession.delete(sid)
+    }
+    for (const sid of ids) {
+      if (!bySession.has(sid)) {
+        bySession.set(sid, {
+          phone: { id: 'friend-' + sid, sessionId: sid, name: '手机' },
+          snapshot: initialSnapshot(),
+          refreshing: null,
+          auto: true,
+        })
+      }
+    }
+  }
+
   async function refreshAll() {
+    await syncFriendBindings()
     await Promise.all(Array.from(bySession.values()).map((state) => refresh(state)))
   }
 
@@ -238,6 +262,7 @@ export function apply(ctx, rawConfig) {
     async execute(args, exec) {
       const action = String(args && args.action || 'home')
       const sessionId = readSessionId(exec)
+      await syncFriendBindings()
       const state = sessionId ? bySession.get(sessionId) : null
       if (!state) return { text: '这个 DSH 会话还没有绑定手机。需要先为它配置一台手机，不能查看或操作别台会话的手机。' }
       try {
