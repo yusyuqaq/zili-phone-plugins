@@ -1,0 +1,4 @@
+# DSH「手机 App 桥」—— 把某个会话接成一个聊天窗口
+- insert:
+    - id: app-bridge
+      name: 'dsh-app-bridge'

@@ -1,0 +1,2336 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0f1113">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>摸鱼助手</title>
+<style>
+  :root{
+    --bg:#0f1113; --panel:#171a1e; --panel2:#1d2126; --line:#252a30;
+    --me:#2f6feb; --ai:#22272e; --text:#e8eaed; --dim:#8b949e; --ok:#3fb950; --bad:#f85149;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg);color:var(--text);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;flex-direction:column;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    overflow:hidden;
+  }
+  .topbar{
+    flex:0 0 auto;display:flex;align-items:center;gap:10px;
+    padding:10px 14px;border-bottom:1px solid var(--line);
+    min-height:56px;
+    background:rgba(23,26,30,.45);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  }
+  .topbar .dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+  .topbar .dot.on{background:var(--ok)}
+  .topbar .dot.err{background:var(--bad)}
+  .topbar .title{flex:1;min-width:0}
+  .topbar .title .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topbar .title .s{font-size:12px;color:var(--dim);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .topbar button{
+    background:none;border:1px solid var(--line);color:var(--dim);
+    border-radius:8px;padding:6px 10px;font-size:13px;flex:0 0 auto;
+  }
+  .topbar .back{border:0;font-size:20px;padding:0 8px;color:var(--text)}
+
+  /* ---- 会话列表 ---- */
+  #pages{flex:1;position:relative;overflow:hidden;min-height:0;background-color:transparent;background-size:cover;background-position:center;background-repeat:no-repeat}
+  /* 设置面板 */
+  #settings{
+    position:absolute;inset:0;background:rgba(12,14,17,.86);z-index:20;
+    display:flex;flex-direction:column;
+    transform:translateX(100%);opacity:0;pointer-events:none;
+    transition:transform .32s cubic-bezier(.22,.61,.36,1), opacity .32s ease;
+  }
+  #settings.on{transform:translateX(0);opacity:1;pointer-events:auto}
+  #settings .sbar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);min-height:56px}
+  #settings .sbar .t{flex:1;font-weight:600}
+  #settings .slist{flex:1;overflow-y:auto;padding:10px}
+  #settings .srow{display:flex;align-items:center;gap:12px;padding:14px 12px;border-radius:12px;background:rgba(23,26,30,.55);margin-bottom:10px}
+  #settings .srow .n{flex:1}
+  #settings .srow .n b{display:block;font-weight:500}
+  #settings .srow .n span{font-size:12px;color:var(--dim)}
+  #settings .thumb{width:44px;height:44px;border-radius:10px;background:#22272e;flex:0 0 auto;background-size:cover;background-position:center}
+  #settings button{background:none;border:1px solid var(--line);color:var(--dim);border-radius:8px;padding:8px 12px;font-size:13px}
+  /* 输入弹层 */
+  #addrPick{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:70;display:none;align-items:center;justify-content:center;padding:24px}
+  #addrPick.on{display:flex}
+  #addrPick .askbox{width:100%;max-width:340px;background:var(--panel);border-radius:14px;padding:16px}
+  #addrPick .askt{font-size:14px;color:var(--dim);margin-bottom:10px}
+  .addrOpt{padding:14px 12px;border-radius:10px;background:rgba(255,255,255,.06);margin-bottom:10px}
+  .addrOpt b{display:block;font-size:15px;margin-bottom:3px}
+  .addrOpt span{font-size:12px;color:var(--dim)}
+  .addrOpt:active{background:rgba(255,255,255,.12)}
+  #addrPick .askrow button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font-size:15px}
+  #ask{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:70;display:none;align-items:center;justify-content:center;padding:24px}
+  #ask.on{display:flex}
+  #ask .askbox{width:100%;max-width:340px;background:var(--panel);border-radius:14px;padding:16px}
+  #ask .askt{font-size:14px;color:var(--dim);margin-bottom:10px}
+  #ask input{width:100%;background:#0d0f11;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font-size:15px;outline:none}
+  #ask .askrow{display:flex;gap:10px;margin-top:14px}
+  #ask .askrow button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--text);font-size:15px}
+  #ask .askrow .ok{background:var(--me);border-color:transparent;color:#fff;font-weight:600}
+  #settings .bgpreview{
+    height:220px;border-radius:12px;margin-bottom:10px;background-color:#15181c;
+    background-size:cover;background-position:center;
+    display:flex;align-items:center;justify-content:center;text-align:center;
+    color:var(--dim);font-size:14px;border:1px solid var(--line);
+  }
+  #settings .bgpreview:active{opacity:.8}
+
+  /* 裁剪器 */
+  #cropper{position:fixed;inset:0;background:#000;z-index:30;display:none;flex-direction:column}
+  #cropper.on{display:flex}
+  #cropper .stage{flex:1;position:relative;overflow:hidden;touch-action:none}
+  #cropper .stage img{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none}
+  #cropper .frame{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.6);pointer-events:none}
+  #cropper .cbar{display:flex;gap:10px;padding:14px;background:#111;justify-content:space-between}
+  #cropper .cbar button{flex:1;padding:12px;border-radius:10px;border:1px solid #333;background:#1d2126;color:#e8eaed;font-size:15px}
+  #cropper .cbar .ok{background:var(--me);border-color:transparent;color:#fff}
+  #roster{
+    position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;min-height:0;
+    transition:transform .36s cubic-bezier(.22,.61,.36,1), opacity .36s ease;
+    transform:translateX(0);opacity:1;
+  }
+  /* 背景做成独立图片层：滑动时由 GPU 带着走，不每帧重绘 */
+  .pagebg{
+    position:absolute;inset:0;width:100%;height:100%;
+    object-fit:cover;object-position:center;
+    z-index:0;pointer-events:none;opacity:0;
+  }
+  .pagebg.on{opacity:1}
+  #roster::after, #chat::after{
+    content:'';position:absolute;inset:0;z-index:0;
+    background:rgba(10,12,14,.72);pointer-events:none;
+  }
+  #roster > header,
+  #roster > #searchbar,
+  #roster > #rosterList,
+  #chat > header,
+  #chat > #list,
+  #chat > #bar,
+  #chat > #tools,
+  #chat > #emoji{
+    position:relative;z-index:1;
+  }
+  #rosterList{flex:1;overflow-y:auto;min-height:0}  #chat{
+    position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;z-index:1;
+    transform:translateX(100%);opacity:0;pointer-events:none;
+    transition:transform .36s cubic-bezier(.22,.61,.36,1), opacity .36s ease;
+    background:transparent;
+  }
+  #roster.off{transform:translateX(-30%);opacity:0;pointer-events:none}
+  #chat.on{transform:translateX(0);opacity:1;pointer-events:auto}
+  /* 滑动时跟手，回来时带过渡 */
+  #chat.dragging{transition:none}
+  #roster.dragging{transition:none}
+  .chatrow{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);transition:transform .12s ease}
+  .chatrow:active{background:transparent}
+  /* 只有「点这一行」才缩；点三个点不缩 */
+  .chatrow.pressed{transform:scale(.97)}
+  .chatrow .mre:active{background:rgba(255,255,255,.09);border-radius:8px}
+  .chatrow .mre{transition:none}
+  .avatar{
+    width:46px;height:46px;border-radius:50%;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:600;font-size:18px;color:#fff;overflow:hidden;
+  }
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .chatrow .info{flex:1;min-width:0}
+  .chatrow .info .n{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chatrow .info .p{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chatrow .cur{font-size:11px;color:var(--ok);flex:0 0 auto}
+
+  /* ---- 聊天 ---- */
+  #list{
+    flex:1;overflow-y:auto;padding:14px 12px 8px;
+    display:flex;flex-direction:column;gap:10px;
+    /* 不用 mask 做渐隐了：键盘弹出改高度时它会逼着整块重绘，
+       头像就会一个一个冒出来。改成上下两条固定的渐变条盖着。 */
+    contain:paint;
+  }
+  .fade{
+    height:16px;flex:0 0 16px;pointer-events:none;position:relative;z-index:2;
+  }
+  .fade.top{
+    margin-bottom:-16px;
+    background:linear-gradient(to bottom, rgba(12,14,17,.5), rgba(12,14,17,0));
+  }
+  .fade.bot{
+    margin-top:-16px;
+    background:linear-gradient(to top, rgba(12,14,17,.5), rgba(12,14,17,0));
+  }
+  .msgav{transform:translateZ(0);contain:layout paint}
+  .row{display:flex;justify-content:flex-start;gap:8px;align-items:flex-start}
+  .row.me{justify-content:flex-end}
+  .msgav{transform:translateZ(0);width:32px;height:32px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#fff;margin-top:2px}
+  .bubble{
+    max-width:78%;padding:9px 13px;border-radius:16px;
+    background:rgba(34,39,46,.22);white-space:pre-wrap;word-break:break-word;
+    border:1px solid rgba(255,255,255,.08);font-size:15px;
+    text-shadow:0 1px 2px rgba(0,0,0,.55);
+    backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+  }
+  .bubble code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    background:#0d0f11;border:1px solid var(--line);border-radius:5px;
+    padding:1px 5px;font-size:13px;
+  }
+  .bubble pre.code{
+    margin:8px 0;padding:10px 12px;background:#0b0d0f;border:1px solid var(--line);
+    border-radius:10px;overflow-x:auto;white-space:pre;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:13px;line-height:1.5;
+  }
+  .bubble pre.code code{background:none;border:0;padding:0;font-size:13px}
+  .bubble a{color:#7cb3ff}
+  .bubble .inline-img{max-width:180px;max-height:180px;object-fit:cover;cursor:pointer;display:block;margin:6px 0;border-radius:10px}
+  .bubble .more{
+    display:block;margin-top:6px;font-size:13px;color:#7cb3ff;
+    border-top:1px dashed rgba(255,255,255,.15);padding-top:6px;
+  }
+  /* 语音条 */
+  .voice{
+    display:flex;align-items:center;gap:10px;
+    background:rgba(34,39,46,.22);border:1px solid rgba(255,255,255,.08);border-radius:16px;
+    text-shadow:0 1px 2px rgba(0,0,0,.55);
+    backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+    padding:10px 16px;min-width:120px;max-width:70%;
+  }
+  .row.me .voice{background:rgba(47,111,235,.38);border-color:rgba(120,170,255,.35);color:#fff}
+  .voice .play{font-size:16px;width:18px;text-align:center}
+  .voice .wave{flex:1;display:flex;align-items:center;gap:3px;height:18px}
+  .voice .wave i{display:block;width:2px;border-radius:1px;background:var(--dim);height:8px}
+  .voice.playing .wave i{animation:wv .9s infinite ease-in-out}
+  .voice .wave i:nth-child(2n){height:12px;animation-delay:.15s}
+  .voice .wave i:nth-child(3n){height:6px;animation-delay:.3s}
+  @keyframes wv{0%,100%{transform:scaleY(.6)}50%{transform:scaleY(1.2)}}
+  .voice .dur{font-size:12px;color:var(--dim)}
+  .voice .txt{
+    display:none;margin-top:8px;font-size:14px;line-height:1.5;
+    white-space:pre-wrap;border-top:1px dashed var(--line);padding-top:8px;
+  }
+  .voice.showtxt{flex-wrap:wrap}
+  .voice.showtxt .txt{display:block;width:100%}
+  .row.me .bubble{background:rgba(47,111,235,.38);border-color:rgba(120,170,255,.35);color:#fff}
+  .bubble.pending{opacity:.55}
+  .bubble img{max-width:180px;max-height:180px;object-fit:cover;border-radius:12px;display:block;cursor:pointer}
+  #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;z-index:60;align-items:center;justify-content:center;padding:10px}
+  #lightbox.on{display:flex}
+  #lightbox img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+
+  /* ---- 输入区 ---- */
+  #bar{flex:0 0 auto;display:flex;gap:8px;padding:8px 10px;border-top:1px solid var(--line);align-items:flex-end;
+    background:rgba(23,26,30,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  #plus{
+    flex:0 0 auto;width:40px;height:44px;border:0;background:none;color:var(--dim);font-size:24px;line-height:1;
+  }
+  #mic{
+    flex:0 0 auto;width:40px;height:44px;border:0;background:none;color:var(--dim);font-size:20px;line-height:1;
+  }
+  #mic.rec{color:#f85149;animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  #text{
+    flex:1;resize:none;border:1px solid rgba(255,255,255,.1);background:rgba(13,15,17,.55);color:var(--text);
+    border-radius:12px;padding:10px 12px;font:inherit;max-height:120px;min-height:44px;outline:none;
+  }
+  #send{
+    flex:0 0 auto;width:64px;height:44px;border:0;border-radius:12px;background:var(--me);color:#fff;font-weight:600;
+  }
+  #send:disabled{opacity:.4}
+
+  /* ---- 表情面板 ---- */
+  #emoji{
+    flex:0 0 auto;display:none;background:var(--panel2);border-top:1px solid var(--line);
+    max-height:44vh;overflow-y:auto;padding:10px;
+  }
+  #emoji.on{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  #emoji span{
+    font-size:26px;text-align:center;padding:6px 0;border-radius:10px;line-height:1.2;
+  }
+  #emoji span:active{background:#2a2f36}
+  #tools{display:none;background:var(--panel2);border-top:1px solid var(--line);padding:10px 10px 0;gap:8px}
+  #tools.on{display:flex}
+  #tools button{
+    flex:1;background:#2a2f36;border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:10px;font-size:14px;
+  }
+
+  #hdrAvatar{flex:0 0 auto;margin-right:4px}
+  #hdrAvatar .avatar{width:32px;height:32px;font-size:14px}
+
+  /* ---- 列表页新版 ---- */
+  #meAvatar{width:34px;height:34px;border-radius:50%;background:#2a2f36;flex:0 0 auto;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:14px;color:#cfd6de}
+  #meAvatar img{width:100%;height:100%;object-fit:cover}
+  #searchbar{flex:0 0 auto;padding:8px 12px 0;background:transparent}
+  #searchbar input{
+    width:100%;border:1px solid var(--line);background:rgba(15,17,19,.55);color:var(--text);
+    border-radius:14px;padding:10px 14px;font-size:14px;outline:none;
+  }
+  .grouphdr{
+    display:flex;align-items:center;gap:8px;padding:14px 14px 6px;
+    font-size:12px;color:var(--dim);letter-spacing:.5px;
+  }
+  .grouphdr .gdot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+  .chatrow .st{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:transparent}
+  .chatrow .st.on{background:var(--ok)}
+  .chatrow .tm{font-size:12px;color:var(--dim);flex:0 0 auto;margin-right:2px}
+  .chatrow .mre{background:none;border:0;color:var(--dim);font-size:18px;padding:4px 6px;line-height:1}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-radius:16px 16px 0 0;
+    padding:10px;z-index:40;box-shadow:0 -8px 24px rgba(0,0,0,.4);background:rgba(23,26,30,.88);
+    transform:translateY(110%);opacity:0;pointer-events:none;
+    transition:transform .28s cubic-bezier(.22,.61,.36,1), opacity .28s ease;
+  }
+  .sheet.on{transform:translateY(0);opacity:1;pointer-events:auto}
+  #sheetHit{position:fixed;inset:0;z-index:35;background:transparent;display:none}
+  #sheetHit.on{display:block}
+  .sheet .it{padding:14px 12px;border-radius:10px;font-size:15px}
+  .sheet .it:active{background:var(--panel2)}
+  .sheet .cancel{color:var(--dim);text-align:center;border-top:1px solid var(--line);margin-top:6px}
+  #toast{
+    position:fixed;left:50%;bottom:88px;transform:translateX(-50%);
+    background:#2a2f36;color:var(--text);padding:8px 14px;border-radius:10px;font-size:13px;
+    opacity:0;transition:opacity .2s;pointer-events:none;max-width:80vw;text-align:center;z-index:9;
+  }
+  #toast.show{opacity:1}
+  .empty{padding:40px 20px;text-align:center;color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+
+<div id="pages">
+  <div id="roster">
+    <img class="pagebg" id="bgListImg" alt="">
+    <header class="topbar">
+      <div id="meAvatar"></div>
+      <span class="dot" id="dot"></span>
+      <div class="title">
+        <div class="n" id="title">消息</div>
+        <div class="s" id="sub">连接中…</div>
+      </div>
+      <button class="back" id="setbtn" style="font-size:18px;padding:0 10px">⚙</button>
+    </header>
+    <div id="searchbar"><input id="search" placeholder="搜索会话…" autocomplete="off"></div>
+    <div id="rosterList"></div>
+  </div>
+  <div id="chat">
+    <img class="pagebg" id="bgChatImg" alt="">
+    <header class="topbar">
+      <div id="hdrAvatar" style="display:none"></div>
+      <span class="dot" id="chDot"></span>
+      <div class="title">
+        <div class="n" id="chTitle">会话</div>
+        <div class="s" id="chSub">在线</div>
+      </div>
+      <button class="back" id="back">‹</button>
+    </header>
+    <div class="fade top"></div>
+    <div id="list"></div>
+    <div class="fade bot"></div>
+    <div id="tools">
+      <button id="sendimg">📷 发图片</button>
+    </div>
+    <div id="emoji"></div>
+    <div id="bar">
+      <button id="plus">+</button>
+      <button id="mic" title="语音">🎤</button>
+      <textarea id="text" rows="1" placeholder="说点什么…"></textarea>
+      <button id="send">发送</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="pick" accept="image/*" style="display:none">
+<input type="file" id="avpick" accept="image/*" style="display:none">
+
+<div id="settings">
+  <div class="sbar">
+    <button id="setback">‹ 返回</button>
+    <div class="t">设置</div>
+  </div>
+  <div class="slist" id="slist">
+    <div class="srow" id="addrRow">
+      <div class="n"><b>连接地址</b><span id="addrShow">—</span></div>
+      <button>切换</button>
+    </div>
+    <div class="srow" id="userNameRow">
+      <div class="n"><b>我的名字</b><span id="userNameShow">还没设</span></div>
+      <button>修改</button>
+    </div>
+    <div class="srow" id="userAvatarRow">
+      <div class="thumb" id="userAvatarThumb"></div>
+      <div class="n"><b>我的头像</b><span>聊天里你自己那个</span></div>
+      <button>更换</button>
+    </div>
+    <div class="srow" id="chatAvatarRow">
+      <div class="thumb" id="chatAvatarThumb"></div>
+      <div class="n"><b>会话头像</b><span>给某个会话换一张</span></div>
+      <button>选择</button>
+    </div>
+    <div class="srow" id="bgRow">
+      <div class="thumb" id="bgMainThumb"></div>
+      <div class="n"><b>背景</b><span id="bgMainSub">好友界面和聊天界面</span></div>
+      <button>进去看</button>
+    </div>
+    <pre id="notifyLog" style="display:none;margin:8px 4px;padding:10px;background:rgba(0,0,0,.45);border-radius:8px;font-size:10px;line-height:1.5;color:#9aa4ae;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto"></pre>
+    <div class="srow" id="notifyRow">
+      <div class="n"><b>消息通知</b><span id="notifyState">点一下自检</span></div>
+      <button>检查</button>
+    </div>
+  </div>
+</div>
+
+<div id="cropper">
+  <div class="stage" id="cropStage">
+    <img id="cropImg" alt="">
+    <div class="frame" id="cropFrame"></div>
+  </div>
+  <div class="cbar">
+    <button id="cropCancel">取消</button>
+    <button class="ok" id="cropOk">确定</button>
+  </div>
+</div>
+
+<div id="addrPick">
+  <div class="askbox">
+    <div class="askt">连接地址</div>
+    <div class="addrOpt" id="addrLan"><b>局域网</b><span>在家用这个，快</span></div>
+    <div class="addrOpt" id="addrWan"><b>公网</b><span>在外面先开 Tailscale</span></div>
+    <div class="askrow">
+      <button id="addrCancel">取消</button>
+    </div>
+  </div>
+</div>
+<div id="ask">
+  <div class="askbox">
+    <div class="askt" id="askTitle">输入</div>
+    <input id="askInput" maxlength="300" autocomplete="off" spellcheck="false">
+    <div class="askrow">
+      <button id="askCancel">取消</button>
+      <button class="ok" id="askOk">确定</button>
+    </div>
+  </div>
+</div>
+<div id="lightbox"><img alt=""></div>
+<div id="sheetHit"></div>
+<div class="sheet" id="rowsheet">
+  <div class="it" id="rowsheetPin">置顶</div>
+  <div class="it" id="rowsheetAvatar">换这个会话的头像</div>
+  <div class="it" id="rowsheetOpen">打开聊天</div>
+  <div class="it cancel" id="rowsheetCancel">取消</div>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+  // 临时：把脚本错误打到界面上，方便定位
+  window.addEventListener('error', (e) => {
+    try {
+      const el = document.getElementById('sub');
+      if (el) el.textContent = 'JS错误: ' + (e.message || '') + ' @' + (e.lineno || '?');
+    } catch (x) {}
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    try {
+      const el = document.getElementById('sub');
+      const r = e.reason;
+      if (el) el.textContent = 'Promise错误: ' + ((r && r.message) || r || '');
+    } catch (x) {}
+  });
+  const $ = (id) => document.getElementById(id);
+  const roster = $('roster'), rosterList = $('rosterList'), list = $('list'), text = $('text'), send = $('send'), dot = $('dot');
+  const titleEl = $('title'), subEl = $('sub'), backBtn = $('back'), chat = $('chat');
+  const emojiBox = $('emoji');
+  const hdrAvatar = $('hdrAvatar');
+  const setBtn = $('setbtn');
+
+  // ---- 令牌 ----
+  let token = localStorage.getItem('dsh_token') || '';
+  const q = new URLSearchParams(location.search);
+  if (q.get('t')) { token = q.get('t'); localStorage.setItem('dsh_token', token); }
+  if (token) history.replaceState(null, '', location.pathname);
+
+  const api = (path, opt = {}) => {
+    const u = new URL(path, location.origin);
+    u.searchParams.set('t', token);
+    return fetch(u, opt).then((r) => r.json().catch(() => ({ ok: false, 说: 'HTTP ' + r.status })));
+  };
+
+  // ---- 头像：按 id 稳定配色 + 名字首字 ----
+  const PALETTE = ['#5b8def','#e07a5f','#3d9970','#9b5de5','#f15bb5','#00bbf9','#f9a03f','#7a6ff0','#2ec4b6','#e4572e'];
+  const hash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+  const colorOf = (s) => PALETTE[hash(String(s)) % PALETTE.length];
+  const initial = (name) => {
+    const t = String(name || '').trim();
+    if (!t) return '?';
+    const m = t.match(/[\u4e00-\u9fa5]/);
+    if (m) return m[0];
+    return t[0].toUpperCase();
+  };
+  const makeAvatar = (c, size) => {
+    const d = document.createElement('div');
+    d.className = 'avatar';
+    if (size) { d.style.width = size + 'px'; d.style.height = size + 'px'; d.style.fontSize = (size * 0.4) + 'px'; }
+    if (c && c.avatar) {
+      const img = document.createElement('img');
+      img.src = '/api/avatar-get?t=' + encodeURIComponent(token) +
+        '&session=' + encodeURIComponent(c.id) + '&v=' + Date.now();
+      img.onerror = () => {
+        d.innerHTML = '';
+        d.style.background = colorOf(c.id);
+        d.textContent = initial(c.title);
+      };
+      d.appendChild(img);
+      d.style.background = '#22272e';
+    } else {
+      d.style.background = colorOf(c ? c.id : '');
+      d.textContent = initial(c ? c.title : '');
+    }
+    return d;
+  };
+
+  let toastTimer = 0;
+  const toast = (msg) => {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  };
+  const stamp = (t) => {
+    const d = new Date(t || Date.now());
+    return d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
+  };
+
+  // ---- 状态 ----
+  let 清单 = [];
+  let 当前 = '';
+  let 页面 = 'list'; // list | chat
+
+  const setDot = (cls, msg) => {
+    for (const id of ['dot', 'chDot']) { const d = $(id); if (d) d.className = 'dot ' + cls; }
+    for (const id of ['sub', 'chSub']) { const s2 = $(id); if (s2) s2.textContent = msg; }
+  };
+
+  // ---- 渲染列表 ----
+  // ---- 置顶（存在这台手机上） ----
+  const 读置顶 = () => {
+    try {
+      const a = JSON.parse(localStorage.getItem('dsh_pins') || '[]');
+      return Array.isArray(a) ? a.map(String) : [];
+    } catch (e) { return [] }
+  };
+  const 写置顶 = (a) => {
+    try { localStorage.setItem('dsh_pins', JSON.stringify(a)); } catch (e) {}
+  };
+  const 设置置顶 = (id) => {
+    const a = 读置顶();
+    if (a.indexOf(id) < 0) a.push(id);
+    写置顶(a);
+    toast('已置顶');
+  };
+  const 取消置顶 = (id) => {
+    写置顶(读置顶().filter((x) => x !== id));
+    toast('已取消置顶');
+  };
+
+  // ---- 时间显示：今天 HH:MM / 昨天 / M/D ----
+  const 显示时间 = (ms) => {
+    if (!ms) return '';
+    const d = new Date(ms);
+    const 现在 = new Date();
+    const 同天 = d.toDateString() === 现在.toDateString();
+    if (同天) return d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
+    const 昨 = new Date(现在.getTime() - 86400000);
+    if (d.toDateString() === 昨.toDateString()) return '昨天';
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  };
+
+  // ---- 行菜单 ----
+  let 菜单会话 = null;
+  const 真正关菜单 = () => {
+    const sh = $('rowsheet');
+    if (sh) sh.classList.remove('on');
+    const hit = $('sheetHit');
+    if (hit) hit.classList.remove('on');
+  };
+  const 关行菜单 = () => {
+    if (history.state && history.state.p === 'rowmenu') {
+      try { history.back(); return; } catch (e) {}
+    }
+    真正关菜单();
+  };
+  const 显示行菜单 = (c) => {
+    菜单会话 = c;
+    const sh = $('rowsheet');
+    if (sh) sh.classList.add('on');
+    const hit = $('sheetHit'); if (hit) hit.classList.add('on');
+    try { history.pushState({ p: 'rowmenu' }, ''); } catch (e) {}
+  };
+
+  // 只刷新会话列表（不动当前打开的会话）
+  const 拉清单 = async () => {
+    try {
+      const s = await api('/api/state');
+      if (!s || !s.ok) return;
+      清单 = s.清单 || [];
+      刷新头像状态();
+      if (页面 === 'list') renderRoster();
+    } catch (e) {}
+  };
+
+  const renderRoster = () => {
+    rosterList.innerHTML = '';
+    const 关键词 = String(($('search') && $('search').value) || '').trim().toLowerCase();
+    let 显示 = 清单;
+    if (关键词) 显示 = 清单.filter((c) => String(c.title || '').toLowerCase().indexOf(关键词) >= 0);
+
+    if (!显示.length) {
+      rosterList.innerHTML = '<div class="empty">' + (关键词 ? '没有匹配的会话' : '还没有会话<br><br>到电脑上开一个就行') + '</div>';
+      return;
+    }
+
+    // 按工作区分组（没目录的归到「其他」）；置顶的单独一组放最前
+    const 置顶表 = 读置顶();
+    let 组 = new Map();
+    const 置顶组 = [];
+    for (const c of 显示) {
+      if (置顶表.indexOf(c.id) >= 0) { 置顶组.push(c); continue }
+      let 名 = '其他';
+      if (c.cwd) {
+        const 段 = String(c.cwd).split(/[\\/]/).filter(Boolean);
+        名 = 段.length ? 段[段.length - 1] : String(c.cwd);
+      }
+      if (!组.has(名)) 组.set(名, []);
+      组.get(名).push(c);
+    }
+    if (置顶组.length) 组 = new Map([['置顶', 置顶组], ...组]);
+
+    for (const [组名, 列表] of 组) {
+      const h = document.createElement('div');
+      h.className = 'grouphdr';
+      h.textContent = 组名;
+      rosterList.appendChild(h);
+
+      for (const c of 列表) {
+        const row = document.createElement('div');
+        row.className = 'chatrow';
+
+        row.appendChild(makeAvatar(c));
+
+        const info = document.createElement('div');
+        info.className = 'info';
+        const n = document.createElement('div'); n.className = 'n'; n.textContent = c.title;
+        info.appendChild(n);
+        row.appendChild(info);
+
+        const tm = document.createElement('span');
+        tm.className = 'tm';
+        tm.textContent = 显示时间(c.lastAt);
+        row.appendChild(tm);
+
+        const more = document.createElement('button');
+        more.className = 'mre';
+        more.textContent = '⋯';
+        more.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+        more.addEventListener('touchstart', (e) => { e.stopPropagation(); }, { passive: true });
+        more.onclick = (e) => { e.stopPropagation(); row.classList.remove('pressed'); 显示行菜单(c); };
+        row.appendChild(more);
+
+        row.addEventListener('pointerdown', (e) => {
+          if (e.target.closest && e.target.closest('.mre')) return;
+          row.classList.add('pressed');
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) =>
+          row.addEventListener(ev, () => row.classList.remove('pressed')));
+        row.onclick = () => {
+          row.classList.add('pressed');
+          setTimeout(() => { row.classList.remove('pressed'); enterChat(c); }, 80);
+        };
+        rosterList.appendChild(row);
+      }
+    }
+  };
+
+  // ---- 换头像（走裁剪器，正方形框） ----
+  let 换头像对象 = null;
+  const 换头像 = (c) => {
+    换头像对象 = c;
+    $('avpick').click();
+  };
+  $('avpick').onchange = async () => {
+    const f = $('avpick').files && $('avpick').files[0];
+    $('avpick').value = '';
+    if (!f || !换头像对象) return;
+    const c = 换头像对象;
+    换头像对象 = null;
+    const blob = await 打开裁剪(f, 'avatar', 'square');
+    if (!blob) return;
+    try {
+      const 图 = await new Promise((ok, bad) => {
+        const fr = new FileReader();
+        fr.onload = () => ok(String(fr.result));
+        fr.onerror = bad;
+        fr.readAsDataURL(blob);
+      });
+      const m = 图.match(/^data:image\/[^;]+;base64,(.+)$/);
+      if (!m) { toast('图片格式不行'); return }
+      const r = await api('/api/avatar', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ session: c.id, image: m[1] }),
+      });
+      if (r.ok) {
+        toast('头像换好了');
+        背景URL缓存['avatar_' + c.id] = undefined;
+        await 刷新清单();
+        if (页面 === 'chat' && 当前 === c.id) {
+          hdrAvatar.innerHTML = '';
+          hdrAvatar.appendChild(makeAvatar(c, 32));
+        }
+      } else toast(r.说 || '换不了');
+    } catch (e) {
+      toast('处理图片失败');
+    }
+  };
+
+  const 缩方图 = (file, px) => new Promise((完成, 失败) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const s = Math.min(img.naturalWidth, img.naturalHeight);
+        const cv = document.createElement('canvas');
+        cv.width = px; cv.height = px;
+        cv.getContext('2d').drawImage(
+          img,
+          (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s,
+          0, 0, px, px
+        );
+        URL.revokeObjectURL(url);
+        完成(cv.toDataURL('image/jpeg', 0.9));
+      } catch (e) { 失败(e) }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); 失败(new Error('读不出')) };
+    img.src = url;
+  });
+
+  const 刷新清单 = async () => {
+    const s = await api('/api/state');
+    if (s.ok) {
+      清单 = s.清单 || [];
+      renderRoster();
+    }
+  };
+
+  // ---- 轻量 markdown：代码块、行内代码、图片、链接 ----
+  const 渲染 = (txt) => {
+    let s = String(txt || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    s = s.replace(/```[a-zA-Z0-9_+-]*\n?([\s\S]*?)```/g, (m, code) => {
+      return '\n<pre class="code"><code>' + code.replace(/\n$/, '') + '</code></pre>\n';
+    });
+    s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    // markdown 图片：本地路径走插件代理，网络地址直接加载
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => {
+      let u = String(src || '').trim();
+      if (!/^https?:\/\//i.test(u) && u.indexOf('/api/') !== 0) {
+        u = '/api/local-image?p=' + encodeURIComponent(u) + '&t=' + encodeURIComponent(token);
+      }
+      return '<img class="inline-img" src="' + u + '" alt="' + alt + '">';
+    });
+    s = s.replace(/(https?:\/\/[^\s<>"]+)/g, '<a href="$1" target="_blank" rel="noreferrer">$1</a>');
+    return s;
+  };
+
+  // ---- 气泡 ----
+  // ---- 消息头像（她和我的都支持自定义图） ----
+  let 我的头像URL = null;
+  let 当前有头像 = false;
+
+  const 刷新头像状态 = () => {
+    const c = 清单.find((x) => x.id === 当前);
+    当前有头像 = !!(c && c.avatar);
+  };
+
+  // 进会话前先把头像下好，画消息时就是现成的，不会先黑一下
+  let 当前头像URL = '';
+  const 预载图 = (src) => new Promise((ok) => {
+    try {
+      const im = new Image();
+      im.onload = () => ok(src);
+      im.onerror = () => ok('');
+      im.src = src;
+    } catch (e) { ok('') }
+  });
+
+  const 建头像 = (mine) => {
+    const av = document.createElement('div');
+    av.className = 'msgav';
+    const 放图 = (src) => {
+      const im = document.createElement('img');
+      im.src = src;
+      im.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%';
+      av.appendChild(im);
+    };
+    if (mine) {
+      av.style.background = '#3a4048';
+      if (我的头像URL) 放图(我的头像URL);
+      else av.textContent = '我';
+    } else if (当前有头像 && 当前头像URL) {
+      av.style.background = '#22272e';
+      放图(当前头像URL);
+    } else {
+      av.style.background = colorOf(当前);
+      av.textContent = initial(titleEl.textContent || '?');
+    }
+    return av;
+  };
+
+  const addBubble = (role, txt, at, opts = {}) => {
+    const row = document.createElement('div');
+    row.className = 'row' + (role === 'user' ? ' me' : '');
+    const mine = role === 'user';
+    const av = 建头像(mine);
+    const b = document.createElement('div');
+    b.className = 'bubble' + (opts.pending ? ' pending' : '');
+    if (opts.image) {
+      const img = document.createElement('img');
+      img.src = opts.image;
+      b.appendChild(img);
+      if (txt) b.appendChild(document.createTextNode(txt));
+    } else if (mine) {
+      b.textContent = txt;
+    } else {
+      b.innerHTML = 渲染(txt);
+    }
+
+    // 超长消息折叠：默认只显示开头，避免一屏全是字
+    const 全文 = String(txt || '');
+    if (!opts.image && 全文.length > 400) {
+      const 头 = 全文.slice(0, 300);
+      const 折叠 = () => {
+        b.innerHTML = 渲染(头) +
+          '<span class="more">… 展开全文（共 ' + 全文.length + ' 字）</span>';
+        const 按钮 = b.querySelector('.more');
+        if (按钮) 按钮.onclick = (ev) => {
+          ev.stopPropagation();
+          b.innerHTML = 渲染(全文);
+        };
+      };
+      if (mine) {
+        b.textContent = 头;
+        const 展开 = document.createElement('span');
+        展开.className = 'more';
+        展开.textContent = '… 展开全文（共 ' + 全文.length + ' 字）';
+        展开.onclick = (ev) => { ev.stopPropagation(); b.textContent = 全文; };
+        b.appendChild(展开);
+      } else {
+        折叠();
+      }
+    }
+    if (mine) { row.appendChild(b); row.appendChild(av); }
+    else { row.appendChild(av); row.appendChild(b); }
+    list.appendChild(row);
+    if (!opts.静默) list.scrollTop = list.scrollHeight;
+    return b;
+  };
+
+  // ---- 页面切换（自己维护历史，返回键才不会直接退出） ----
+  const showList = () => {
+    停当前();
+    try { if (window.DSHNotify && window.DSHNotify.设当前会话) window.DSHNotify.设当前会话(''); } catch (e) {}
+    页面 = 'list';
+    roster.classList.remove('off');
+    chat.classList.remove('on');
+    titleEl.textContent = 我的名字 || '消息';
+    renderRoster();
+  };
+
+  const enterChat = async (c) => {
+    if (c.id !== 当前) {
+      const r = await api('/api/target', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: c.id }),
+      });
+      if (!r.ok) { toast(r.说 || '切不过去'); return; }
+      当前 = c.id;
+    }
+    停当前();
+    页面 = 'chat';
+    roster.classList.add('off');
+    chat.classList.add('on');
+    hdrAvatar.innerHTML = '';
+    hdrAvatar.appendChild(makeAvatar(c, 32));
+    hdrAvatar.style.display = 'block';
+    hdrAvatar.onclick = () => 换头像(c);
+    try { if (window.DSHNotify && window.DSHNotify.设当前会话) window.DSHNotify.设当前会话(c.id); } catch (e) {}
+    const ct = $('chTitle');
+    if (ct) ct.textContent = c.title;
+    titleEl.textContent = c.title;
+    try { history.pushState({ p: 'chat', id: c.id }, ''); } catch (e) {}
+    await loadMessages();
+  };
+
+  // 系统返回键 / 手势返回 → WebView goBack → popstate
+  window.addEventListener('popstate', () => {
+    // ⋯ 菜单开着就先关它
+    const sh = $('rowsheet');
+    if (sh && sh.classList.contains('on')) {
+      真正关菜单();
+      return;
+    }
+    // 设置面板开着：按返回键和右滑一样，一层层往回收
+    const 面 = $('settings');
+    if (面 && 面.classList.contains('on')) {
+      const 地址弹 = $('addrPick');
+      if (地址弹 && 地址弹.classList.contains('on')) { 地址弹.classList.remove('on'); return; }
+      const 输入弹 = $('ask');
+      if (输入弹 && 输入弹.classList.contains('on')) { 收输入(null); return; }
+      if (document.getElementById('backToSettings')) { 回到设置主页(); return; }
+      关设置();
+      return;
+    }
+    if (页面 === 'chat') {
+      emojiBox.classList.remove('on');
+      $('tools').classList.remove('on');
+      showList();
+    }
+  });
+
+  // 回到前台立刻重连（后台时 WebView 被挂起，SSE 会断，别等它自己重试）
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    try { connect(); } catch (e) {}
+    try { 拉清单(); } catch (e) {}
+    if (页面 === 'chat') { try { loadMessages().catch(() => {}); } catch (e) {} }
+  });
+
+  // ---- 聊天页任意位置左右划 → 返回（跟手拖动） ----
+  let 手势 = null;
+  const 跟手 = (dx) => {
+    // 只往右边拖有意义；跟手最多到半屏
+    const 移 = Math.max(-120, Math.min(dx, 260));
+    chat.style.transform = 移 > 0 ? `translateX(${移}px)` : '';
+    roster.style.transform = 移 > 0 ? `translateX(${-30 + (移 / 260) * 30}%)` : '';
+    roster.style.opacity = 移 > 0 ? String(移 / 260) : '';
+  };
+  const 收拾 = () => {
+    chat.classList.remove('dragging');
+    roster.classList.remove('dragging');
+    chat.style.transform = '';
+    roster.style.transform = '';
+    roster.style.opacity = '';
+  };
+
+  chat.addEventListener('touchstart', (e) => {
+    if (页面 !== 'chat' || e.touches.length !== 1) { 手势 = null; return }
+    const t = e.target;
+    if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) { 手势 = null; return }
+    手势 = { x: e.touches[0].clientX, y: e.touches[0].clientY, 横: false, 已跟: false };
+  }, { passive: true });
+
+  chat.addEventListener('touchmove', (e) => {
+    if (!手势 || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - 手势.x;
+    const dy = e.touches[0].clientY - 手势.y;
+    if (!手势.横) {
+      if (Math.abs(dx) < 14) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.4) { 手势 = null; return }
+      手势.横 = true;
+      chat.classList.add('dragging');
+      roster.classList.add('dragging');
+    }
+    if (dx > 0 || 手势.已跟) { 手势.已跟 = true; 跟手(dx) }
+  }, { passive: true });
+
+  chat.addEventListener('touchend', (e) => {
+    if (!手势) return;
+    const dx = e.changedTouches[0].clientX - 手势.x;
+    const 是划 = 手势.横;
+    手势 = null;
+    if (!是划) { 收拾(); return }
+    收拾();
+    // 只认右滑返回；左滑留着以后做会话详情
+    if (dx > 80) { try { history.back(); } catch (err) { showList() } }
+  }, { passive: true });
+
+  chat.addEventListener('touchcancel', () => { 手势 = null; 收拾(); });
+
+  // ---- 点图看大图 ----
+  const 灯箱 = $('lightbox');
+  const 看大图 = (src) => {
+    if (!src) return;
+    灯箱.querySelector('img').src = src;
+    灯箱.classList.add('on');
+  };
+  灯箱.onclick = () => {
+    灯箱.classList.remove('on');
+    灯箱.querySelector('img').src = '';
+  };
+  // 列表里任何图片点了都放大
+  list.addEventListener('click', (e) => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && t.id !== 'bgListThumb') {
+      e.stopPropagation();
+      看大图(t.src);
+    }
+  });
+
+  // ---- 语音条：合成一次就缓存，点播放，长按看文字 ----
+  const 音频缓存 = new Map();   // 内存：文本 → blob url
+
+  // 本地持久缓存（IndexedDB），退出重进不用再合成
+  let 音频库 = null;
+  const 开库 = () => new Promise((ok) => {
+    try {
+      if (音频库) return ok(音频库);
+      const req = indexedDB.open('dsh_tts', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('t')) db.createObjectStore('t');
+      };
+      req.onsuccess = () => { 音频库 = req.result; ok(音频库); };
+      req.onerror = () => ok(null);
+    } catch (e) { ok(null) }
+  });
+  const 存音频 = async (key, blob) => {
+    const db = await 开库();
+    if (!db) return;
+    try {
+      const tx = db.transaction('t', 'readwrite');
+      tx.objectStore('t').put(blob, key);
+    } catch (e) {}
+  };
+  const 取本地音频 = async (key) => {
+    const db = await 开库();
+    if (!db) return null;
+    return new Promise((ok) => {
+      try {
+        const tx = db.transaction('t', 'readonly');
+        const r = tx.objectStore('t').get(key);
+        r.onsuccess = () => ok(r.result || null);
+        r.onerror = () => ok(null);
+      } catch (e) { ok(null) }
+    });
+  };
+
+  const 下载中 = new Map();   // 文本 → 正在下载的 Promise（复用它，避免重复请求/中断）
+  const 取音频 = async (t) => {
+    const 键 = 'v1:' + t;
+    if (音频缓存.has(t)) return 音频缓存.get(t);
+    const 本地 = await 取本地音频(键);
+    if (本地) {
+      const url = URL.createObjectURL(本地);
+      音频缓存.set(t, url);
+      return url;
+    }
+    if (下载中.has(t)) return await 下载中.get(t);
+    const 任务 = (async () => {
+      const u = new URL('/api/tts', location.origin);
+      u.searchParams.set('t', token);
+      u.searchParams.set('text', t.slice(0, 260));
+      try {
+        const r = await fetch(u);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const b = await r.blob();
+        存音频(键, b);
+        const url = URL.createObjectURL(b);
+        音频缓存.set(t, url);
+        return url;
+      } catch (e) {
+        return null;
+      } finally {
+        下载中.delete(t);
+      }
+    })();
+    下载中.set(t, 任务);
+    return await 任务;
+  };
+
+  let 当前音频 = null;
+  const 停当前 = () => {
+    try {
+      if (当前音频) { 当前音频.pause(); 当前音频 = null; }
+    } catch (e) {}
+    document.querySelectorAll('.voice.playing').forEach((n) => n.classList.remove('playing'));
+  };
+
+  // 只有音频已经就绪时才调用这个函数 —— 界面上永远不会出现「合成中」
+  const addVoiceBubble = (txt, at, url, 静默) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const av = 建头像(false);
+
+    const box = document.createElement('div');
+    box.className = 'voice';
+    box.style.flexDirection = 'row';
+    box.style.flexWrap = 'wrap';
+
+    const play = document.createElement('span');
+    play.className = 'play';
+    play.textContent = '▶';
+
+    const wave = document.createElement('span');
+    wave.className = 'wave';
+    for (let i = 0; i < 9; i++) wave.appendChild(document.createElement('i'));
+
+    const dur = document.createElement('span');
+    dur.className = 'dur';
+    dur.textContent = '语音';
+
+    const txtEl = document.createElement('div');
+    txtEl.className = 'txt';
+    txtEl.textContent = txt;
+
+    box.appendChild(play);
+    box.appendChild(wave);
+    box.appendChild(dur);
+    box.appendChild(txtEl);
+
+    row.appendChild(av);
+    row.appendChild(box);
+    list.appendChild(row);
+    if (!静默) list.scrollTop = list.scrollHeight;
+
+    const audio = new Audio(url);
+    audio.onloadedmetadata = () => {
+      const s = Math.round(audio.duration || 0);
+      dur.textContent = s > 0 ? ('0:' + String(s).padStart(2, '0')) : '语音';
+    };
+    audio.onended = () => { box.classList.remove('playing'); play.textContent = '▶'; };
+
+    const 播放 = () => {
+      停当前();
+      当前音频 = audio;
+      box.classList.add('playing');
+      play.textContent = '⏸';
+      audio.play().catch(() => {});
+      box.classList.remove('showtxt');
+    };
+
+    const 切换播放 = () => {
+      if (!audio.paused) {
+        audio.pause();
+        box.classList.remove('playing');
+        play.textContent = '▶';
+        return;
+      }
+      播放();
+    };
+
+    // 整个语音条都能点；长按看文字
+    let 长按计时 = 0;
+    let 长按触发 = false;
+    let 上次触摸 = 0;
+    box.addEventListener('touchstart', () => {
+      长按触发 = false;
+      长按计时 = setTimeout(() => {
+        长按触发 = true;
+        box.classList.toggle('showtxt');
+      }, 450);
+    }, { passive: true });
+    box.addEventListener('touchmove', () => {
+      clearTimeout(长按计时);
+      长按计时 = 0;
+    }, { passive: true });
+    box.addEventListener('touchcancel', () => {
+      clearTimeout(长按计时);
+      长按计时 = 0;
+      长按触发 = false;
+    });
+    box.addEventListener('touchend', (e) => {
+      clearTimeout(长按计时);
+      长按计时 = 0;
+      上次触摸 = Date.now();
+      if (长按触发) return;                       // 长按只是看字
+      if (box.classList.contains('showtxt')) {    // 展开着的时候点一下先收起
+        box.classList.remove('showtxt');
+        return;
+      }
+      切换播放();
+    });
+
+    // 桌面/鼠标也能点（触屏后面紧跟着的 click 要忽略，否则会播一次又停）
+    box.addEventListener('click', () => {
+      if (Date.now() - 上次触摸 < 600) return;
+      切换播放();
+    });
+    box.addEventListener('dblclick', () => box.classList.toggle('showtxt'));
+
+    return box;
+  };
+  // 语音只对这一个会话生效，没有开关
+  const 语音会话 = '__disabled__';
+  const 语音短句上限 = 60;
+
+  /** 只查缓存，不下载（历史用） */
+  const 待替换 = new Map();      // 文本 → 文字气泡的 DOM 行
+  const 预下载队列 = [];          // 等着补语音的文本
+  let 预下载跑着 = false;
+
+  const 跑预下载 = async () => {
+    if (预下载跑着) return;
+    预下载跑着 = true;
+    try {
+      while (预下载队列.length) {
+        const t = 预下载队列.shift();
+        const url = await 取音频(t);   // 缓存优先；没有就下载
+        if (!url) continue;
+        // 如果这条气泡此刻还在界面上，就地换成语音条
+        const row = 待替换.get(t);
+        if (row && row.isConnected && 页面 === 'chat') {
+          try {
+            const 语音行 = addVoiceBubble(t, Date.now(), url);
+            row.parentNode.insertBefore(语音行, row.nextSibling);
+            row.remove();
+            待替换.delete(t);
+          } catch (e) {}
+        }
+      }
+    } finally {
+      预下载跑着 = false;
+    }
+  };
+
+  const 加预下载 = (t) => {
+    if (!t) return;
+    if (音频缓存.has(t) || 下载中.has(t)) return;
+    if (预下载队列.indexOf(t) >= 0) return;
+    预下载队列.push(t);
+    跑预下载();
+  };
+
+  const 查缓存音频 = async (t) => {
+    if (音频缓存.has(t)) return 音频缓存.get(t);
+    const 本地 = await 取本地音频('v1:' + t);
+    if (本地) {
+      const url = URL.createObjectURL(本地);
+      音频缓存.set(t, url);
+      return url;
+    }
+    return null;
+  };
+
+  const loadMessages = async () => {
+    const s = await api('/api/state');
+    if (!s.ok) { toast(s.说 || '读不到状态'); return; }
+    清单 = s.清单 || [];
+    当前 = s.目标会话 || 当前;
+    刷新头像状态();
+    当前头像URL = '';
+    if (当前有头像) {
+      const 候选 = '/api/avatar-get?t=' + encodeURIComponent(token) +
+        '&session=' + encodeURIComponent(当前) + '&v=' + Date.now();
+      const 好 = await 预载图(候选);
+      if (好) 当前头像URL = 好;
+    }
+    list.innerHTML = '';
+    待替换.clear();
+    const 语音模式 = 当前 === 语音会话;
+    const 历史 = s.历史 || [];
+    const 待下载 = [];
+    // 先进后出：一条条判断缓存，有音频才做语音条，没有就用文字（不占位、不等待）
+    // 全部静默渲染，最后只滚一次，避免「从顶上被拉到最下面」
+    for (const m of 历史) {
+      if (m.image) {
+        let 源 = m.image;
+        if (源.indexOf('/api/attachment') === 0) 源 += '&t=' + encodeURIComponent(token);
+        addBubble(m.role, m.text, Date.now(), { image: 源, 静默: true });
+        continue;
+      }
+      if (语音模式 && m.role === 'assistant' && String(m.text || '').length <= 语音短句上限) {
+        const url = await 查缓存音频(m.text);
+        if (url) { addVoiceBubble(m.text, Date.now(), url, true); continue }
+        const row = addBubble(m.role, m.text, Date.now(), { 静默: true });
+        待替换.set(m.text, row);
+        待下载.push(m.text);
+        continue;
+      }
+      addBubble(m.role, m.text, Date.now(), { 静默: true });
+    }
+    list.scrollTop = list.scrollHeight;
+    // 排进全局队列：离开页面、切换会话都不打断，全部下完为止
+    for (const t of 待下载) 加预下载(t);
+    if (!s.目标活着) setDot('err', '会话没活着，先在电脑上打开');
+    else setDot('on', '在线');
+  };
+
+  // ---- SSE ----
+  let evt = null, alive = false;
+  const connect = () => {
+    if (evt) { try { evt.close(); } catch (e) {} }
+    if (!token) { setDot('err', '没有令牌'); return; }
+    const u = new URL('/api/events', location.origin);
+    u.searchParams.set('t', token);
+    evt = new EventSource(u);
+    evt.onopen = () => { alive = true; setDot('on', '在线'); };
+    evt.onerror = () => { alive = false; setDot('err', '断线，重连中…'); };
+    evt.onmessage = (e) => {
+      let m = {};
+      try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m.type === 'reply' && 页面 === 'chat') {
+        // 只有语音会话会把回复做成语音条：先把音频准备好，再上界面
+        const 该念 = 当前 === 语音会话;
+        const 短 = String(m.text || '').length <= 语音短句上限;
+        if (该念 && 短) {
+          const 原文 = m.text;
+          const 时刻 = m.at;
+          (async () => {
+            const url = await 取音频(原文);
+            if (页面 !== 'chat') return;
+            if (url) addVoiceBubble(原文, 时刻, url);
+            else addBubble('assistant', 原文, 时刻);
+          })();
+        } else {
+          addBubble('assistant', m.text, m.at);
+        }
+      }
+    };
+  };
+
+  // 显式拿到输入框和发送按钮（别依赖 id 自动变全局）
+  const 输入区 = document.getElementById('text');
+  const 发送键 = document.getElementById('send');
+
+  // ---- 发送 ----
+  const doSend = async () => {
+    const v = 输入区.value.trim();
+    if (!v) return;
+    输入区.value = ''; 输入区.style.height = '';
+    const b = addBubble('user', v, Date.now(), { pending: true });
+    发送键.disabled = true;
+    const r = await api('/api/send', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: v }),
+    });
+    发送键.disabled = false;
+    if (r.ok) b.classList.remove('pending');
+    else { b.classList.add('pending'); toast(r.说 || '没发出去'); }
+  };
+
+  // ---- 表情 ----
+  const EMOJI = ['😀','😄','😁','😆','🥹','😊','😍','🥰','😘','😜','🤪','😎','🤔','🙃','😴','😪','🥺','😭','😤','😡','🤯','😱','🥳','😏','🙄','😬','🤗','🤭','🤫','🫠','😵','🤐','🤑','😇','🥴','😮‍💨','💤','👍','👎','👌','✌️','🤞','🙏','💪','🤝','👏','🙌','🫶','❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','💕','✨','🔥','🎉','🎊','🌸','🍀','☀️','🌙','⭐','💧','🍚','🍜','🍰','☕','🐟','🐳','🐱','🐶','🦊','🐼'];
+  EMOJI.forEach((e) => {
+    const s = document.createElement('span');
+    s.textContent = e;
+    s.onclick = () => {
+      输入区.value += e;
+      输入区.focus();
+    };
+    emojiBox.appendChild(s);
+  });
+  $('plus').onclick = () => {
+    const on = !emojiBox.classList.contains('on');
+    emojiBox.classList.toggle('on', on);
+    $('tools').classList.toggle('on', on);
+    if (on) list.scrollTop = list.scrollHeight;
+  };
+
+  // ---- 发图：canvas 压到 1600px 内再转 base64 ----
+  const pick = $('pick');
+  $('sendimg').onclick = () => pick.click();
+  const 压缩 = (file) => new Promise((完成, 失败) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try {
+        const MAX = 1600;
+        let w = img.naturalWidth, h = img.naturalHeight;
+        if (w > MAX || h > MAX) {
+          const k = MAX / Math.max(w, h);
+          w = Math.round(w * k); h = Math.round(h * k);
+        }
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = cv.toDataURL('image/jpeg', 0.85);
+        URL.revokeObjectURL(url);
+        完成(dataUrl);
+      } catch (e) { 失败(e) }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); 失败(new Error('读不出这张图')) };
+    img.src = url;
+  });
+
+  pick.onchange = async () => {
+    const f = pick.files && pick.files[0];
+    pick.value = '';
+    if (!f) return;
+    let dataUrl;
+    try { dataUrl = await 压缩(f) } catch (e) { toast('图片处理失败'); return }
+    const m = dataUrl.match(/^data:(image\/[^;]+);base64,(.+)$/);
+    if (!m) { toast('这个格式不行'); return }
+    const bubble = addBubble('user', '', Date.now(), { pending: true, image: dataUrl });
+    emojiBox.classList.remove('on');
+    $('tools').classList.remove('on');
+    const r = await api('/api/send', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ image: m[2], mediaType: m[1] }),
+    });
+    if (r.ok) bubble.classList.remove('pending');
+    else { bubble.classList.add('pending'); toast(r.说 || '没发出去'); }
+  };
+
+  发送键.onclick = doSend;
+  输入区.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); doSend(); }
+  });
+  输入区.addEventListener('input', () => {
+    输入区.style.height = 'auto';
+    输入区.style.height = Math.min(输入区.scrollHeight, 120) + 'px';
+  });
+
+  backBtn.onclick = () => {
+    emojiBox.classList.remove('on');
+    $('tools').classList.remove('on');
+    try { history.back(); } catch (e) { showList(); }
+  };
+
+  // ---- 背景：好友界面 / 聊天界面 各一张，存手机本地 ----
+  const 背景库请求 = () => new Promise((ok) => {
+    let 完 = false;
+    const 收 = (v) => {
+      if (完) return;
+      完 = true;
+      ok(v);
+    };
+    // IndexedDB 在某些 WebView 里会卡住不回调，给个超时就当没有
+    setTimeout(() => 收(null), 2500);
+    try {
+      const req = indexedDB.open('dsh_ui', 2);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+      };
+      req.onsuccess = () => 收(req.result);
+      req.onerror = () => 收(null);
+    } catch (e) { 收(null) }
+  });
+
+  const 读写背景 = async (键, blob) => {
+    const db = await 背景库请求();
+    if (!db) return null;
+    return new Promise((ok) => {
+      try {
+        const tx = db.transaction('kv', blob === undefined ? 'readonly' : 'readwrite');
+        const store = tx.objectStore('kv');
+        if (blob === undefined) {
+          const r = store.get(键);
+          r.onsuccess = () => ok(r.result || null);
+          r.onerror = () => ok(null);
+        } else {
+          if (blob) store.put(blob, 键);
+          else store.delete(键);
+          tx.oncomplete = () => ok(true);
+          tx.onerror = () => ok(false);
+        }
+      } catch (e) { ok(blob === undefined ? null : false) }
+    });
+  };
+
+  const 背景URL缓存 = {};
+
+  /* 顶栏在 #chat 外面，透不出 #chat 的图 —— 所以当前页的背景也铺到 body 上 */
+  const 设body背景 = (url) => {
+    if (!url) {
+      document.body.style.backgroundImage = '';
+      return;
+    }
+    document.body.style.backgroundImage =
+      'linear-gradient(rgba(10,12,14,.72),rgba(10,12,14,.72)), url("' + url + '")';
+    document.body.style.backgroundSize = 'cover';
+    document.body.style.backgroundPosition = 'center';
+  };
+  // 背景只铺在整页那一层（body）；列表/聊天区保持透明。
+  // 两边各铺一张会因为尺寸不同错位，看着像多出一张图。
+  const 铺背景 = async (类型) => {
+    const 键 = 'bg_' + 类型;
+    const 图 = 类型 === 'chat' ? $('bgChatImg') : $('bgListImg');
+    if (!图) return;
+    const blob = await 读写背景(键);
+    if (!blob) {
+      背景URL缓存[键] = null;
+      图.classList.remove('on');
+      图.removeAttribute('src');
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    背景URL缓存[键] = url;
+    图.src = url;
+    图.classList.add('on');
+  };
+
+  const 同一页面 = (类型) =>
+    (类型 === 'chat' && 页面 === 'chat') || (类型 === 'list' && 页面 === 'list');
+
+  const 刷缩略图 = async () => {
+    const blob = await 读写背景('bg_list');
+    const el = $('bgMainThumb');
+    if (el) el.style.backgroundImage = blob ? 'url("' + URL.createObjectURL(blob) + '")' : '';
+    const sub = $('bgMainSub');
+    if (sub) {
+      const b2 = await 读写背景('bg_chat');
+      sub.textContent = (blob ? '好友界面已设' : '好友界面未设') + ' · ' + (b2 ? '聊天界面已设' : '聊天界面未设');
+    }
+    // 我的头像缩略
+    const 我的 = await 读写背景('user_avatar');
+    const 我的缩 = $('userAvatarThumb');
+    if (我的缩) 我的缩.style.backgroundImage = 我的 ? 'url("' + URL.createObjectURL(我的) + '")' : '';
+  };
+
+  // 我的头像：存本地，聊天里所有"我"的气泡都用它
+  const 载入我的头像 = async () => {
+    try {
+      const blob = await 读写背景('user_avatar');
+      if (blob) 我的头像URL = URL.createObjectURL(blob);
+    } catch (e) {}
+  };
+
+  const 换我的头像 = () => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const f2 = inp.files && inp.files[0];
+      if (!f2) return;
+      设置面板.classList.remove('on');
+      const blob = await 打开裁剪(f2, 'user_avatar', 'square');
+      if (!blob) return;
+      await 读写背景('user_avatar', blob);
+      我的头像URL = URL.createObjectURL(blob);
+      await 刷缩略图();
+      // 当前已经画出来的消息也要跟着变
+      if (页面 === 'chat') await loadMessages();
+      toast('头像换好了');
+    };
+    inp.click();
+  };
+  $('userAvatarRow').onclick = 换我的头像;
+
+  // ---- 通用输入弹层（WebView 里 prompt 用不了） ----
+  let 输入完成 = null;
+  const 输入框 = (标题, 默认值) => new Promise((ok) => {
+    输入完成 = ok;
+    $('askTitle').textContent = 标题 || '输入';
+    $('askInput').value = 默认值 || '';
+    $('ask').classList.add('on');
+    setTimeout(() => { try { $('askInput').focus(); } catch (e) {} }, 60);
+  });
+  const 收输入 = (值) => {
+    $('ask').classList.remove('on');
+    const f = 输入完成;
+    输入完成 = null;
+    if (f) f(值);
+  };
+  $('askOk').onclick = () => 收输入(String($('askInput').value || '').trim());
+  $('askCancel').onclick = () => 收输入(null);
+  $('ask').onclick = (e) => { if (e.target.id === 'ask') 收输入(null); };
+  $('askInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); 收输入(String($('askInput').value || '').trim()); }
+  });
+
+  // ---- 我的名字 ----
+  let 我的名字 = '';
+  const 刷名字 = () => {
+    if (页面 === 'list') titleEl.textContent = 我的名字 || '消息';
+    const s = $('userNameShow');
+    if (s) s.textContent = 我的名字 || '还没设';
+  };
+  const 载入名字 = async () => {
+    try {
+      const v = await 读写背景('user_name');
+      if (typeof v === 'string') 我的名字 = v;
+    } catch (e) {}
+    刷名字();
+  };
+  const 改名字 = async () => {
+    const 新 = await 输入框('你的名字', 我的名字 || '');
+    if (新 === null) return;
+    我的名字 = String(新).slice(0, 20);
+    await 读写背景('user_name', 我的名字);
+    刷名字();
+    toast(我的名字 ? '名字改好了' : '名字清空了');
+  };
+
+  // ---- 设置面板 ----
+  const 设置面板 = $('settings');
+  let 设置主页内容 = '';
+  let 在设置子页 = false;
+
+  const 记下主页 = () => {
+    if (!设置主页内容) 设置主页内容 = $('slist').innerHTML;
+  };
+
+  const 回到设置主页 = () => {
+    在设置子页 = false;
+    记下主页();
+    const box = $('slist');
+    box.innerHTML = 设置主页内容;
+    绑设置事件();
+    刷缩略图();
+  };
+
+  const 回设置上一步 = () => {
+    if (history.state && history.state.p === 'sub') {
+      try { history.back(); return; } catch (e) {}
+    }
+    回到设置主页();
+  };
+
+  const 关所有弹层 = () => {
+    const a = addrPick; if (a) a.classList.remove('on');
+    const k = ask; if (k) k.classList.remove('on');
+  };
+
+  const 关设置 = () => {
+    设置面板.classList.remove('on');
+    关所有弹层();
+  };
+
+  const 开设置 = async () => {
+    设置面板.classList.add('on');
+    回到设置主页();
+    try { history.pushState({ p: 'settings' }, ''); } catch (e) {}
+  };
+  $('setbtn').onclick = 开设置;
+  $('setback').onclick = () => {
+    try { history.back(); } catch (e) { 关设置(); }
+  };
+
+  // 设置面板里右滑 → 关设置（跟聊天页一样的手感）
+  let 设置手势 = null;
+  设置面板.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { 设置手势 = null; return }
+    设置手势 = { x: e.touches[0].clientX, y: e.touches[0].clientY, 横: false };
+  }, { passive: true });
+  设置面板.addEventListener('touchmove', (e) => {
+    if (!设置手势 || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - 设置手势.x;
+    const dy = e.touches[0].clientY - 设置手势.y;
+    if (!设置手势.横) {
+      if (Math.abs(dx) < 14) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.4) { 设置手势 = null; return }
+      设置手势.横 = true;
+    }
+  }, { passive: true });
+  设置面板.addEventListener('touchend', (e) => {
+    if (!设置手势) return;
+    const dx = e.changedTouches[0].clientX - 设置手势.x;
+    const 是划 = 设置手势.横;
+    设置手势 = null;
+    if (是划 && dx > 80) {
+      // 有弹层压在上面时，先关弹层，别动设置
+      const 地址弹 = $('addrPick');
+      if (地址弹 && 地址弹.classList.contains('on')) { 地址弹.classList.remove('on'); return; }
+      const 输入弹 = $('ask');
+      if (输入弹 && 输入弹.classList.contains('on')) { 收输入(null); return; }
+      if (document.getElementById('backToSettings')) { 回到设置主页(); return; }
+      try { history.back(); } catch (err) { 关设置(); }
+    }
+  }, { passive: true });
+  设置面板.addEventListener('touchcancel', () => { 设置手势 = null; });
+
+  // 背景子页面：先看现状，再决定换不换
+  const 显示背景页 = async (类型) => {
+    在设置子页 = true;
+    try { history.pushState({ p: 'sub' }, ''); } catch (e) {}
+    const 名 = 类型 === 'chat' ? '聊天界面背景' : '好友界面背景';
+    const box = $('slist');
+    box.innerHTML = '';
+
+    const 回 = document.createElement('div');
+    回.className = 'srow';
+    回.id = 'backToSettings';
+    回.innerHTML = '<div class="n"><b>‹ 返回设置</b></div>';
+    回.onclick = 回设置上一步;
+    box.appendChild(回);
+
+    const blob = await 读写背景('bg_' + 类型);
+    const 预览 = document.createElement('div');
+    预览.className = 'bgpreview';
+    if (blob) {
+      预览.style.backgroundImage = 'url("' + URL.createObjectURL(blob) + '")';
+    } else {
+      预览.textContent = '还没设背景 · 点这里选一张';
+    }
+    预览.onclick = () => 选背景图(类型);
+    box.appendChild(预览);
+
+    const 换 = document.createElement('div');
+    换.className = 'srow';
+    换.innerHTML = '<div class="n"><b>选一张新图</b><span>' + 名 + '</span></div>';
+    const btn = document.createElement('button');
+    btn.textContent = '选择';
+    换.appendChild(btn);
+    换.onclick = () => 选背景图(类型);
+    box.appendChild(换);
+
+    if (blob) {
+      const 清 = document.createElement('div');
+      清.className = 'srow';
+      清.innerHTML = '<div class="n"><b>清掉这张背景</b></div>';
+      const b2 = document.createElement('button');
+      b2.textContent = '清除';
+      清.appendChild(b2);
+      清.onclick = async () => {
+        await 读写背景('bg_' + 类型, null);
+        背景URL缓存['bg_' + 类型] = undefined;
+        await 铺背景(类型);
+        toast('已清掉');
+        await 显示背景页(类型);
+      };
+      box.appendChild(清);
+    }
+  };
+
+  const 绑设置事件 = () => {
+    const ua = $('userAvatarRow');
+    const un = $('userNameRow'); if (un) un.onclick = () => 改名字();
+    const ar = $('addrRow');
+    if (ar) {
+      ar.onclick = () => 改地址();
+      let 长按计时 = 0;
+      ar.addEventListener('touchstart', () => {
+        长按计时 = setTimeout(() => {
+          长按计时 = 0;
+          const 弹 = $('addrPick'); if (弹) 弹.classList.remove('on');
+          手填地址();
+        }, 550);
+      }, { passive: true });
+      ['touchend', 'touchmove', 'touchcancel'].forEach((ev) =>
+        ar.addEventListener(ev, () => { if (长按计时) { clearTimeout(长按计时); 长按计时 = 0; } }));
+    }
+    try {
+      const a = window.DSHNotify && window.DSHNotify.当前地址 ? String(window.DSHNotify.当前地址() || '') : '';
+      const s = $('addrShow');
+      if (s) s.textContent = a ? a.replace(/^https?:\/\//, '').split('/')[0] : '网页里改不了';
+    } catch (e) {}
+    const nb = $('notifyRow');
+    if (nb) nb.onclick = () => {
+      通知自检();
+      if (window.DSHNotify) {
+        try { window.DSHNotify.重启服务(); } catch (e) {}
+        setTimeout(() => { try { window.DSHNotify.测试(); toast('发了条测试通知'); } catch (e) {} }, 400);
+      } else {
+        toast('这个 App 版本还不支持通知自检，需要装新版');
+      }
+    };
+    if (ua) ua.onclick = () => 换我的头像();
+    const ca = $('chatAvatarRow');
+    if (ca) ca.onclick = () => 显示会话选择();
+    const br = $('bgRow');
+    if (br) br.onclick = () => 显示背景总页();
+  };
+
+  /** 背景总页：好友界面 / 聊天界面 两个入口 */
+  const 显示背景总页 = async () => {
+    在设置子页 = true;
+    try { history.pushState({ p: 'sub' }, ''); } catch (e) {}
+    const box = $('slist');
+    box.innerHTML = '';
+
+    const 回 = document.createElement('div');
+    回.className = 'srow';
+    回.id = 'backToSettings';
+    回.innerHTML = '<div class="n"><b>‹ 返回设置</b></div>';
+    回.onclick = 回设置上一步;
+    box.appendChild(回);
+
+    for (const [类型, 名, 说明] of [
+      ['list', '好友界面背景', '会话列表那张'],
+      ['chat', '聊天界面背景', '消息那块'],
+    ]) {
+      const row = document.createElement('div');
+      row.className = 'srow';
+      const th = document.createElement('div');
+      th.className = 'thumb';
+      const blob = await 读写背景('bg_' + 类型);
+      if (blob) th.style.backgroundImage = 'url("' + URL.createObjectURL(blob) + '")';
+      else th.style.background = '#22272e';
+      row.appendChild(th);
+      const n = document.createElement('div');
+      n.className = 'n';
+      n.innerHTML = '<b>' + 名 + '</b><span>' + 说明 + '</span>';
+      row.appendChild(n);
+      const btn = document.createElement('button');
+      btn.textContent = blob ? '更换' : '选择';
+      row.appendChild(btn);
+      row.onclick = () => 显示背景页(类型);
+      box.appendChild(row);
+    }
+
+    const 清 = document.createElement('div');
+    清.className = 'srow';
+    清.innerHTML = '<div class="n"><b>清除全部背景</b><span>两张一起清掉</span></div><button>清除</button>';
+    清.onclick = async () => {
+      for (const 键 of ['bg_list', 'bg_chat']) {
+        await 读写背景(键, null);
+        背景URL缓存[键] = undefined;
+      }
+      await 铺背景('list');
+      await 铺背景('chat');
+      toast('背景已清掉');
+      显示背景总页();
+    };
+    box.appendChild(清);
+  };
+
+  // ---- 裁剪器 ----
+  const 裁剪器 = $('cropper');
+  const stage = $('cropStage');
+  const cropImg = $('cropImg');
+  const frame = $('cropFrame');
+  let 裁剪目标 = null;
+  let 裁剪完成 = null;
+  let 变换 = { x: 0, y: 0, s: 1, 旋转: 0 };
+  let 原尺寸 = { w: 1, h: 1 };
+
+  let 当前比例 = 'screen';
+  const 框 = () => {
+    const r = stage.getBoundingClientRect();
+    const pad = 16;
+    let w = r.width - pad * 2;
+    let h = r.height - pad * 2;
+    if (当前比例 === 'square') {
+      const s = Math.min(w, h);
+      w = s;
+      h = s;
+    }
+    const x = (r.width - w) / 2;
+    const y = (r.height - h) / 2;
+    frame.style.left = x + 'px';
+    frame.style.top = y + 'px';
+    frame.style.width = w + 'px';
+    frame.style.height = h + 'px';
+    return { x, y, w, h };
+  };
+
+  const 应用变换 = () => {
+    cropImg.style.transform = 'translate(' + 变换.x + 'px,' + 变换.y + 'px) scale(' + 变换.s + ') rotate(' + 变换.旋转 + 'deg)';
+  };
+
+  const 初始铺满 = () => {
+    const f = 框();
+    const 缩放 = Math.max(f.w / 原尺寸.w, f.h / 原尺寸.h);
+    变换 = { x: f.x + (f.w - 原尺寸.w * 缩放) / 2, y: f.y + (f.h - 原尺寸.h * 缩放) / 2, s: 缩放, 旋转: 0 };
+    应用变换();
+  };
+
+  const 收紧边界 = () => {
+    const f = 框();
+    const w = 原尺寸.w * 变换.s;
+    const h = 原尺寸.h * 变换.s;
+    if (w >= f.w) 变换.x = Math.min(f.x, Math.max(f.x + f.w - w, 变换.x));
+    else 变换.x = f.x + (f.w - w) / 2;
+    if (h >= f.h) 变换.y = Math.min(f.y, Math.max(f.y + f.h - h, 变换.y));
+    else 变换.y = f.y + (f.h - h) / 2;
+  };
+
+  const 打开裁剪 = (file, 目标, 比例) => new Promise((ok) => {
+    裁剪目标 = 目标;
+    当前比例 = 比例 || 'screen';
+    裁剪完成 = ok;
+    const url = URL.createObjectURL(file);
+    cropImg.onload = () => {
+      URL.revokeObjectURL(url);
+      原尺寸 = { w: cropImg.naturalWidth, h: cropImg.naturalHeight };
+      cropImg.style.width = 原尺寸.w + 'px';
+      cropImg.style.height = 原尺寸.h + 'px';
+      裁剪器.classList.add('on');
+      requestAnimationFrame(() => 初始铺满());
+    };
+    cropImg.src = url;
+  });
+
+  const 关裁剪 = (结果) => {
+    裁剪器.classList.remove('on');
+    cropImg.src = '';
+    const 回调 = 裁剪完成;
+    裁剪完成 = null;
+    if (回调) 回调(结果);
+  };
+
+  // 手势：单指拖，双指缩放
+  let 手势2 = null;
+  stage.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      手势2 = { 模式: 'drag', sx: e.touches[0].clientX, sy: e.touches[0].clientY, ox: 变换.x, oy: 变换.y };
+    } else if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      手势2 = { 模式: 'zoom', 距离: Math.hypot(dx, dy) || 1, os: 变换.s };
+    }
+  }, { passive: true });
+
+  stage.addEventListener('touchmove', (e) => {
+    if (!手势2) return;
+    e.preventDefault();
+    if (手势2.模式 === 'drag' && e.touches.length === 1) {
+      变换.x = 手势2.ox + (e.touches[0].clientX - 手势2.sx);
+      变换.y = 手势2.oy + (e.touches[0].clientY - 手势2.sy);
+      收紧边界();
+      应用变换();
+    } else if (手势2.模式 === 'zoom' && e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const 比 = (Math.hypot(dx, dy) || 1) / 手势2.距离;
+      const f = 框();
+      const 最小 = Math.max(f.w / 原尺寸.w, f.h / 原尺寸.h);
+      变换.s = Math.max(最小 * 0.8, Math.min(手势2.os * 比, 最小 * 6));
+      收紧边界();
+      应用变换();
+    }
+  }, { passive: false });
+
+  stage.addEventListener('touchend', () => { 手势2 = null; });
+  stage.addEventListener('touchcancel', () => { 手势2 = null; });
+
+  $('cropCancel').onclick = () => 关裁剪(null);
+
+  $('cropOk').onclick = () => {
+    const f = 框();
+    const cv = document.createElement('canvas');
+    const 出宽 = 当前比例 === 'square' ? 512 : 1080;
+    const 出高 = Math.round(出宽 * (f.h / f.w));
+    cv.width = 出宽;
+    cv.height = 出高;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0f1113';
+    ctx.fillRect(0, 0, 出宽, 出高);
+    // 把「框」对应回原图的哪一块
+    const sx = (f.x - 变换.x) / 变换.s;
+    const sy = (f.y - 变换.y) / 变换.s;
+    const sw = f.w / 变换.s;
+    const sh = f.h / 变换.s;
+    ctx.drawImage(cropImg, sx, sy, sw, sh, 0, 0, 出宽, 出高);
+    cv.toBlob((blob) => 关裁剪(blob), 'image/jpeg', 0.9);
+  };
+
+  // 选图 → 裁剪 → 存（类型：list / chat）
+  const 选背景图 = (类型) => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const f2 = inp.files && inp.files[0];
+      if (!f2) return;
+      设置面板.classList.remove('on');
+      const blob = await 打开裁剪(f2, 类型, 'screen');
+      if (!blob) return;
+      await 读写背景('bg_' + 类型, blob);
+      背景URL缓存['bg_' + 类型] = undefined;
+      await 铺背景(类型);
+      toast('背景换好了');
+    };
+    inp.click();
+  };
+
+  $('chatAvatarRow').onclick = () => 显示会话选择();
+  // ---- 会话头像：在设置里选会话 → 选图 → 裁剪 ----
+  const 显示会话选择 = async () => {
+    在设置子页 = true;
+    try { history.pushState({ p: 'sub' }, ''); } catch (e) {}
+    const s = await api('/api/state');
+    const box = $('slist');
+    box.innerHTML = '';
+    const 回 = document.createElement('div');
+    回.className = 'srow';
+    回.id = 'backToSettings';
+    回.innerHTML = '<div class="n"><b>‹ 返回设置</b></div>';
+    回.onclick = () => { 设置面板.classList.remove('on'); 设置面板.classList.add('on'); 开设置(); };
+    box.appendChild(回);
+    for (const c of (s.清单 || [])) {
+      const row = document.createElement('div');
+      row.className = 'srow';
+      row.appendChild(makeAvatar(c, 40));
+      const n = document.createElement('div');
+      n.className = 'n';
+      const b = document.createElement('b');
+      b.textContent = c.title;
+      const sp = document.createElement('span');
+      sp.textContent = c.avatar ? '已设自定义头像' : '默认头像';
+      n.appendChild(b);
+      n.appendChild(sp);
+      row.appendChild(n);
+      const btn = document.createElement('button');
+      btn.textContent = '换';
+      row.appendChild(btn);
+      row.onclick = () => 选会话头像图片(c);
+      box.appendChild(row);
+    }
+  };
+
+  const 选会话头像图片 = (c) => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const f2 = inp.files && inp.files[0];
+      if (!f2) return;
+      const blob = await 打开裁剪(f2, 'avatar', 'square');
+      if (!blob) return;
+      try {
+        const 图 = await new Promise((ok, bad) => {
+          const fr = new FileReader();
+          fr.onload = () => ok(String(fr.result));
+          fr.onerror = bad;
+          fr.readAsDataURL(blob);
+        });
+        const m = 图.match(/^data:image\/[^;]+;base64,(.+)$/);
+        if (!m) { toast('图片格式不行'); return }
+        const r = await api('/api/avatar', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ session: c.id, image: m[1] }),
+        });
+        if (r.ok) {
+          toast('「' + c.title + '」换好了');
+          await 刷新清单();
+          if (当前 === c.id) {
+            刷新头像状态();
+            if (页面 === 'chat') {
+              hdrAvatar.innerHTML = '';
+              hdrAvatar.appendChild(makeAvatar(c, 32));
+            }
+          }
+          await 显示会话选择();
+        } else toast(r.说 || '换不了');
+      } catch (e) {
+        toast('处理图片失败');
+      }
+    };
+    inp.click();
+  };
+
+
+  // ---- 录音 → 电脑识别 → 填进输入框 ----
+  const micBtn = $('mic');
+  let 录音中 = null;
+
+  const 编Wav = (样本, 采样率) => {
+    const 长 = 样本.length;
+    const 缓冲 = new ArrayBuffer(44 + 长 * 2);
+    const v = new DataView(缓冲);
+    const 写串 = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+    写串(0, 'RIFF');
+    v.setUint32(4, 36 + 长 * 2, true);
+    写串(8, 'WAVE');
+    写串(12, 'fmt ');
+    v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true);
+    v.setUint32(24, 采样率, true);
+    v.setUint32(28, 采样率 * 2, true);
+    v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true);
+    写串(36, 'data');
+    v.setUint32(40, 长 * 2, true);
+    let p = 44;
+    for (let i = 0; i < 长; i++) {
+      let s = Math.max(-1, Math.min(1, 样本[i]));
+      v.setInt16(p, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      p += 2;
+    }
+    return 缓冲;
+  };
+
+  const 开始录音 = async () => {
+    // 优先用 App 自带的录音（http 页面里浏览器禁了麦克风）
+    if (window.DSHRecorder && window.DSHRecorder.start) {
+      let ok = false;
+      try { ok = window.DSHRecorder.start(); } catch (e) { ok = false }
+      if (!ok) {
+        toast(window.DSHRecorder.有权限 && window.DSHRecorder.有权限()
+          ? '录音启动失败'
+          : '允许麦克风权限后再点一次');
+        return;
+      }
+      录音中 = { 原生: true };
+      micBtn.classList.add('rec');
+      toast('在听了，说完再点一下');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx({ sampleRate: 16000 });
+      const src = ctx.createMediaStreamSource(stream);
+      const proc = ctx.createScriptProcessor(4096, 1, 1);
+      const 块 = [];
+      proc.onaudioprocess = (e) => { 块.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+      const 静音 = ctx.createGain();
+      静音.gain.value = 0;
+      src.connect(proc);
+      proc.connect(静音);
+      静音.connect(ctx.destination);
+      录音中 = { stream, ctx, proc, src, 块 };
+      micBtn.classList.add('rec');
+      toast('在听了，说完再点一下');
+    } catch (e) {
+      toast('拿不到麦克风：' + (e.message || e));
+    }
+  };
+
+  const 停止录音 = async () => {
+    const r = 录音中;
+    录音中 = null;
+    micBtn.classList.remove('rec');
+    if (!r) return;
+    // 原生录音：直接把 wav 的 base64 交给电脑识别
+    if (r.原生) {
+      let b64 = '';
+      try { b64 = window.DSHRecorder.stop(); } catch (e) { b64 = '' }
+      if (!b64) { toast('没录到声音'); return }
+      toast('识别中…');
+      const rr = await api('/api/asr', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ audio: b64 }),
+      });
+      if (rr.ok && rr.text) {
+        输入区.value = (输入区.value ? 输入区.value + ' ' : '') + rr.text;
+        输入区.focus();
+      } else if (rr.ok) {
+        toast('没听清');
+      } else {
+        toast(rr.说 || '识别失败');
+      }
+      return;
+    }
+    try {
+      r.proc.disconnect(); r.src.disconnect();
+      r.stream.getTracks().forEach((t) => t.stop());
+    } catch (e) {}
+    const 采样率 = r.ctx.sampleRate;
+    try { r.ctx.close(); } catch (e) {}
+    const 总长 = r.块.reduce((n, a) => n + a.length, 0);
+    if (总长 < 采样率 * 0.4) { toast('太短了'); return; }
+    const 合 = new Float32Array(总长);
+    let off = 0;
+    for (const a of r.块) { 合.set(a, off); off += a.length; }
+    const wav = 编Wav(合, 采样率);
+    const 字节 = new Uint8Array(wav);
+    let 二进 = '';
+    const 步 = 0x8000;
+    for (let i = 0; i < 字节.length; i += 步) {
+      二进 += String.fromCharCode.apply(null, 字节.subarray(i, i + 步));
+    }
+    const b64 = btoa(二进);
+    toast('识别中…');
+    const r2 = await api('/api/asr', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ audio: b64 }),
+    });
+    if (r2.ok && r2.text) {
+      输入区.value = (输入区.value ? 输入区.value + ' ' : '') + r2.text;
+      输入区.focus();
+    } else if (r2.ok) {
+      toast('没听清');
+    } else {
+      toast(r2.说 || '识别失败');
+    }
+  };
+
+  micBtn.onclick = () => { if (录音中) 停止录音(); else 开始录音(); };
+
+
+
+  // 好友列表右滑 → 打开设置
+  let 列手势 = null;
+  roster.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { 列手势 = null; return }
+    列手势 = { x: e.touches[0].clientX, y: e.touches[0].clientY, 横: false };
+  }, { passive: true });
+  roster.addEventListener('touchmove', (e) => {
+    if (!列手势 || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - 列手势.x;
+    const dy = e.touches[0].clientY - 列手势.y;
+    if (!列手势.横) {
+      if (Math.abs(dx) < 16) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.4) { 列手势 = null; return }
+      列手势.横 = true;
+    }
+  }, { passive: true });
+  roster.addEventListener('touchend', (e) => {
+    if (!列手势) return;
+    const dx = e.changedTouches[0].clientX - 列手势.x;
+    const 是划 = 列手势.横;
+    列手势 = null;
+    if (是划 && dx < -80) 开设置();
+  }, { passive: true });
+  roster.addEventListener('touchcancel', () => { 列手势 = null; });
+
+
+  // 切换连接地址：点一下只给两个选项，长按才自己填
+  const 局域网 = location.origin + '/';
+  const 公网 = location.origin + '/';
+
+  const 取令牌 = () => {
+    // 优先用记下来的那份 —— 地址里一旦丢了 ?t=，还能补回来
+    let 记的 = '';
+    try { 记的 = localStorage.getItem('dsh_token') || ''; } catch (e) {}
+    if (记的) return 记的;
+    const 当前 = String((window.DSHNotify && window.DSHNotify.当前地址 && window.DSHNotify.当前地址()) || '');
+    const 现 = (当前.match(/[?&]t=([^&]+)/) || [])[1] || (location.search.match(/[?&]t=([^&]+)/) || [])[1] || '';
+    if (现) { try { localStorage.setItem('dsh_token', 现); } catch (e) {} }
+    return 现;
+  };
+
+  const 切到 = (根) => {
+    const 令牌 = 取令牌();
+    const 新 = 根 + (令牌 ? ('?t=' + 令牌) : '');
+    const 弹 = $('addrPick');
+    if (弹) 弹.classList.remove('on');
+    toast('正在连 ' + 根.split('//')[1].split(':')[0]);
+    try {
+      if (window.DSHNotify.setUrl) window.DSHNotify.setUrl(新);
+      else window.DSHNotify.设地址(新);
+    } catch (e) { toast('切不了地址: ' + (e && e.message ? e.message : e)); }
+  };
+
+  const 改地址 = () => {
+    if (!window.DSHNotify || !window.DSHNotify.设地址) { toast('这个版本不支持切换地址'); return }
+    const 弹 = $('addrPick');
+    if (弹) 弹.classList.add('on');
+  };
+
+  const 手填地址 = async () => {
+    const 当前 = String((window.DSHNotify && window.DSHNotify.当前地址 && window.DSHNotify.当前地址()) || '');
+    const 令牌 = 取令牌();
+    const 选 = await 输入框('自己填地址', 当前 || (局域网 + (令牌 ? ('?t=' + 令牌) : '')));
+    if (选 === null) return;
+    let 新 = String(选).trim();
+    if (!新) return;
+    if (!/^https?:\/\//i.test(新)) 新 = 'http://' + 新;
+    if (令牌 && !/[?&]t=/.test(新)) 新 += '?t=' + 令牌;
+    toast('正在连 ' + 新.split('/')[2]);
+    try {
+      if (window.DSHNotify.setUrl) window.DSHNotify.setUrl(新);
+      else window.DSHNotify.设地址(新);
+    } catch (e) { toast('切不了地址: ' + (e && e.message ? e.message : e)); }
+  };
+  $('addrLan').onclick = () => 切到(局域网);
+  $('addrWan').onclick = () => 切到(公网);
+  $('addrCancel').onclick = () => { const 弹 = $('addrPick'); if (弹) 弹.classList.remove('on'); };
+  $('addrPick').onclick = (e) => { if (e.target.id === 'addrPick') $('addrPick').classList.remove('on'); };
+
+  // ---- 通知自检（只在这个 App 里有效，网页没有 DSHNotify） ----
+  const 通知自检 = () => {
+    const 显示 = $('notifyState');
+    if (!window.DSHNotify) {
+      if (显示) 显示.textContent = '当前不是 App 环境，发不了通知';
+      return;
+    }
+    try {
+      const o = JSON.parse(window.DSHNotify.状态());
+      const 部分 = [];
+      const 心跳 = Number(o.心跳秒);
+      const 阶段 = o.阶段 || '?';
+      const 有服务 = o.服务 === true || 阶段 !== '?' || (心跳 >= 0 && 心跳 < 90);
+      部分.push('服务' + (有服务 ? '✓' : '✗'));
+      部分.push('阶段=' + 阶段);
+      部分.push('心跳=' + (心跳 < 0 || isNaN(心跳) ? '无' : 心跳 + 's前'));
+      部分.push('收到=' + (o.收到 || 0));
+      // 出问题时把启动/前台的原因直接摊在这一行上
+      if (!有服务) {
+        if (o.启动) 部分.push('启动=' + String(o.启动).slice(0, 40));
+        if (o.前台) 部分.push('前台:' + String(o.前台).slice(0, 30));
+      }
+      if (显示) 显示.textContent = 部分.join(' · ');
+      // 把 App 那边的日志摊开，出问题能直接看
+      try {
+        const 日志 = window.DSHNotify.日志 ? String(window.DSHNotify.日志() || '') : '';
+        const 框 = document.getElementById('notifyLog');
+        if (框) {
+          框.textContent = 日志 || '(没有日志)';
+          框.style.display = 'block';
+        }
+      } catch (e) {}
+      if (!有服务) {
+        const 细 = [];
+        if (o.启动 && o.启动 !== 'ok') 细.push('启动:' + o.启动);
+        if (o.前台) 细.push('前台:' + o.前台);
+        toast(细.length ? 细.join(' / ') : '后台服务没起来');
+      } else if (心跳 >= 90) {
+        toast('服务在，但连接停了 ' + 心跳 + ' 秒');
+      } else {
+        toast('服务正常，在等消息');
+      }
+    } catch (e) {
+      if (显示) 显示.textContent = '自检失败';
+    }
+  };
+
+  // ---- 行菜单绑定 + 搜索 ----
+  $('rowsheetCancel').onclick = 关行菜单;
+  $('sheetHit').onclick = 关行菜单;
+  $('rowsheetPin').onclick = () => {
+    const c = 菜单会话;
+    关行菜单();
+    if (!c) return;
+    if (读置顶().indexOf(c.id) >= 0) 取消置顶(c.id);
+    else 设置置顶(c.id);
+    renderRoster();
+  };
+  $('rowsheetOpen').onclick = () => {
+    const c = 菜单会话;
+    关行菜单();
+    if (c) enterChat(c);
+  };
+  $('rowsheetAvatar').onclick = () => {
+    const c = 菜单会话;
+    关行菜单();
+    if (c) 选会话头像图片(c);
+  };
+  $('search').addEventListener('input', () => renderRoster());
+  $('notifyRow').onclick = () => {
+    通知自检();
+    if (window.DSHNotify) {
+      try { window.DSHNotify.重启服务(); } catch (e) {}
+      setTimeout(() => { try { window.DSHNotify.测试(); toast('发了条测试通知'); } catch (e) {} }, 400);
+    }
+  };
+
+  // 我的头像显示在列表页左上角，点了进设置
+  const 刷左上头像 = () => {
+    const box = $('meAvatar');
+    if (!box) return;
+    box.innerHTML = '';
+    if (我的头像URL) {
+      const im = document.createElement('img');
+      im.src = 我的头像URL;
+      box.appendChild(im);
+    } else {
+      box.textContent = '我';
+    }
+  };
+  // ---- 启动 ----
+  (async () => {
+    // 背景和头像都放后面慢慢来，绝不能挡住「连上」这件事
+    载入我的头像().then(() => 刷左上头像()).catch(() => {});
+    载入名字().catch(() => {});
+    铺背景('list').catch(() => {});
+    铺背景('chat').catch(() => {});
+    const s = await api('/api/state');
+    if (!s.ok) { setDot('err', s.说 || '连不上'); return; }
+    清单 = s.清单 || [];
+    当前 = s.目标会话 || '';
+    setDot('on', '在线');
+    showList();
+    connect();
+  })().catch((e) => setDot('err', '连不上：' + e.message));
+
+  setInterval(() => { if (!alive) connect(); }, 8000);
+})();
+</script>
+</body>
+</html>
